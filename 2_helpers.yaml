@@ -1,0 +1,31 @@
+# ======================================================
+#  HELPERS - Input Numbers, Booleans and Text Fields
+# ======================================================
+# These entities are used to define dynamic parameters for the automations
+# and store the messages used by the notification system.
+
+input_number:
+  temperatura_ideale:
+    name: Ideal Temperature
+    min: 16
+    max: 23
+    step: 0.1
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer
+
+input_boolean:
+  clima_interno_accendere_caloriferi:
+    name: Enable Heating
+    icon: mdi:radiator
+  notifiche_invia:
+    name: Send Climate Notification
+    icon: mdi:message-alert
+  notifica_valvole_termostatiche:
+    name: Notify Valve Update
+    icon: mdi:valve
+
+input_text:
+  notifiche_titolo:
+    name: Notification Title
+  notifiche_messaggio:
+    name: Notification Message

@@ -1,0 +1,138 @@
+# ======================================================
+#  AUTOMATIONS - Smart Climate Control System
+# ======================================================
+# These automations coordinate the thermostat, smart valves, and notifications.
+# They maintain a consistent temperature throughout the home with minimal energy waste.
+
+automation:
+
+  # --- 1️⃣ Ideal Temperature Change ---
+  # Triggered when the user changes the target temperature.
+  # Updates both the main thermostat (Nest) and all smart valves.
+  - alias: "Climate: Ideal Temperature Change"
+    trigger:
+      - platform: state
+        entity_id: input_number.temperatura_ideale
+    action:
+      - variables:
+          ideale: "{{ states('input_number.temperatura_ideale') | float }}"
+          valvole:
+            - climate.valvola_sala_ingresso
+            - climate.valvola_camera_2
+            - climate.valvola_bagno_2
+      - alias: Update Main Thermostat
+        action: climate.set_temperature
+        target:
+          entity_id: climate.nest_salotto
+        data:
+          temperature: "{{ ideale }}"
+      - delay: 2
+      - alias: Update Smart Valves
+        repeat:
+          for_each: "{{ valvole }}"
+          sequence:
+            - action: climate.set_temperature
+              target:
+                entity_id: "{{ repeat.item }}"
+              data:
+                temperature: "{{ (ideale + 1.0) | round(1) }}"
+
+  # --- 2️⃣ Coordinated Thermostat and Valves Control ---
+  # Keeps the Nest and smart valves synchronized, activates Eco mode
+  # when all valves are closed, and increases the setpoint slightly
+  # if some rooms are still cold.
+  - alias: "Climate: Coordinated Thermostat and Valves Control"
+    trigger:
+      - platform: state
+        entity_id:
+          - climate.nest_salotto
+          - binary_sensor.valvole_termostatiche_stato
+        for:
+          minutes: 10
+    condition:
+      - condition: state
+        entity_id: input_boolean.clima_interno_accendere_caloriferi
+        state: "on"
+    action:
+      - choose:
+          - conditions:
+              - condition: state
+                entity_id: binary_sensor.valvole_termostatiche_stato
+                state: "off"
+            sequence:
+              - alias: Switch Nest to ECO mode when all valves are off
+                action: climate.set_preset_mode
+                target:
+                  entity_id: climate.nest_salotto
+                data:
+                  preset_mode: eco
+
+          - conditions:
+              - condition: template
+                value_template: "{{ state_attr('climate.nest_salotto','hvac_action') == 'off' }}"
+            sequence:
+              - alias: Check for Cold Rooms
+                variables:
+                  ideale: "{{ states('input_number.temperatura_ideale') | float }}"
+                  nest_attuale: "{{ state_attr('climate.nest_salotto','temperature') | float }}"
+                  limite_max: "{{ (ideale + 1.5) | float }}"
+                  fredde: >
+                    {% set valvole = [
+                      'climate.valvola_sala_ingresso',
+                      'climate.valvola_sala_finestra_2',
+                      'climate.tv05_zg_curve_8',
+                      'climate.valvola_cameretta_2',
+                      'climate.tv05_zg_curve_6',
+                      'climate.valvola_camera_2',
+                      'climate.valvola_bagno_2'
+                    ] %}
+                    {% set stanze = [] %}
+                    {% for v in valvole %}
+                      {% if state_attr(v, 'current_temperature') | float(default=99) < ideale - 0.2 %}
+                        {% set _ = stanze.append(state_attr(v, 'friendly_name')) %}
+                      {% endif %}
+                    {% endfor %}
+                    {{ stanze | join(', ') if stanze | length > 0 else 'none' }}
+              - if:
+                  - condition: template
+                    value_template: "{{ fredde != 'none' and nest_attuale < limite_max }}"
+                then:
+                  - alias: Increase Nest Temperature by 0.5°C (within limit)
+                    action: climate.set_temperature
+                    target:
+                      entity_id: climate.nest_salotto
+                    data:
+                      temperature: "{{ (nest_attuale + 0.5) | round(1) }}"
+                  - alias: Notify Cold Rooms Detected
+                    action: input_text.set_value
+                    target:
+                      entity_id: input_text.notifiche_titolo
+                    data:
+                      value: "Extended Heating"
+                  - action: input_text.set_value
+                    target:
+                      entity_id: input_text.notifiche_messaggio
+                    data:
+                      value: >
+                        Nest stopped heating for over 10 minutes, but some rooms are still cold: {{ fredde }}.
+                        Temperature increased by 0.5°C (max {{ limite_max }}°C).
+                  - action: input_boolean.turn_on
+                    target:
+                      entity_id: input_boolean.notifiche_invia
+
+  # --- 3️⃣ Smart Notifications ---
+  # Handles the notification system for user feedback.
+  - alias: "Climate: Smart Notifications"
+    trigger:
+      - platform: state
+        entity_id: input_boolean.notifiche_invia
+        to: "on"
+    action:
+      - service: notify.persistent_notification
+        data:
+          title: "{{ states('input_text.notifiche_titolo') }}"
+          message: "{{ states('input_text.notifiche_messaggio') }}"
+      - delay: "00:00:10"
+      - service: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.notifiche_invia

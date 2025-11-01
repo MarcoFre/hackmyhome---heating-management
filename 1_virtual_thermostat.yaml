@@ -1,0 +1,22 @@
+# ======================================================
+#  VIRTUAL THERMOSTAT - HackMyHome Project
+# ======================================================
+# This virtual thermostat manages the general heating logic of the house
+# based on the average temperature from multiple rooms.
+# It does not control the boiler directly but activates a boolean (heater)
+# that can be used in a separate automation to switch the real system on/off.
+
+climate:
+  - platform: generic_thermostat
+    name: "Termostato Virtuale Casa"
+    unique_id: termostato_virtuale_casa
+    heater: input_boolean.clima_interno_accendere_caloriferi   # Boolean used to activate heating
+    target_sensor: sensor.temperatura_media_casa               # Average temperature sensor
+    min_temp: 16
+    max_temp: 24
+    ac_mode: false
+    cold_tolerance: 0.2     # Lower tolerance before turning on
+    hot_tolerance: 0.2      # Upper tolerance before turning off
+    precision: 0.1          # Decimal precision for temperature
+    initial_hvac_mode: "off"
+    away_temp: 17           # Eco mode temperature when nobody is home

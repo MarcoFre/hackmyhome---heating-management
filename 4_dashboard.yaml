@@ -1,0 +1,66 @@
+# ======================================================
+#  LOVELACE DASHBOARD - Smart Climate Control (Standard)
+# ======================================================
+# This dashboard provides full control and visualization of the climate system.
+# Includes: main thermostat, room valves, notifications, and optional 3D view.
+
+title: Climate Control
+views:
+
+  # --- General Control View ---
+  - title: General Control
+    path: climate_control
+    icon: mdi:home-thermometer-outline
+    cards:
+      - type: thermostat
+        entity: climate.termometro_virtuale_casa
+        name: Virtual Thermostat - Home
+
+      - type: entities
+        title: Main Settings
+        entities:
+          - input_number.temperatura_ideale
+          - sensor.temperatura_media_casa
+          - input_boolean.clima_interno_accendere_caloriferi
+
+      - type: entities
+        title: Notifications
+        entities:
+          - input_text.notifiche_titolo
+          - input_text.notifiche_messaggio
+          - input_boolean.notifiche_invia
+
+  # --- Valves View ---
+  - title: Thermostatic Valves
+    path: valves
+    icon: mdi:valve
+    cards:
+      - type: entities
+        title: Valve Status
+        entities:
+          - climate.valvola_sala_ingresso
+          - climate.valvola_sala_finestra_2
+          - climate.valvola_cameretta_2
+          - climate.valvola_camera_2
+          - climate.valvola_bagno_2
+
+  # --- 3D Visualization View ---
+  - title: 3D Visualization
+    path: climate_3d
+    icon: mdi:cube-scan
+    cards:
+      - type: picture-elements
+        title: 3D House Overview
+        image: /local/clima_3d_placeholder.png
+        elements:
+          - type: state-label
+            entity: sensor.temperatura_media_casa
+            style:
+              top: 50%
+              left: 50%
+              color: white
+          - type: state-icon
+            entity: input_boolean.clima_interno_accendere_caloriferi
+            style:
+              top: 70%
+              left: 50%
